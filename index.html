@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flappy Penguin</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #b9e8f5; font-family: system-ui, sans-serif; }
+  .wrap { text-align: center; padding: 14px; }
+  canvas { display: block; width: min(92vw, 420px); height: auto; border: 4px solid #263746; border-radius: 14px; background: linear-gradient(#8ed8f0 0 78%, #e8d89b 78%); touch-action: manipulation; }
+  p { margin: 8px 0; color: #203342; }
+  button { border: 0; border-radius: 9px; padding: 9px 15px; font-size: 15px; background: #263746; color: white; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐧 Flappy Penguin</h1>
+  <canvas id="game" width="420" height="600" aria-label="Flappy Penguin game"></canvas>
+  <p>SUPER FAST! Tap / SPACE to flap · Toggle Autopilot to fly automatically · R to restart.</p>
+  <p>Your best score is saved on this device, even after you close the page.</p>
+  <button id="autoPilot" type="button" aria-pressed="false">Autopilot: OFF</button> <button id="resetBest" type="button">Reset best score</button>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const bestKey = 'flappyPenguinBestScore';
+  let best = Number(localStorage.getItem(bestKey) || 0);
+  let score = 0, penguin, pipes, frame, running, gameOver;
+
+  function reset() {
+    score = 0; frame = 0; running = true; gameOver = false;
+    penguin = { x: 105, y: 280, vy: 0, r: 17 };
+    pipes = [];
+  }
+  function flap() {
+    if (gameOver) reset();
+    penguin.vy = -6.5;
+    running = true;
+  }
+  function saveBest() {
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem(bestKey, String(best)); } catch (e) {}
+    }
+  }
+  function endGame() { gameOver = true; running = false; saveBest(); }
+  function drawPenguin() {
+    ctx.save(); ctx.translate(penguin.x, penguin.y);
+    ctx.fillStyle = '#202a35'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 22, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, 4, 11, 14, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffcf45'; ctx.beginPath(); ctx.moveTo(12, -3); ctx.lineTo(25, 2); ctx.lineTo(12, 6); ctx.fill();
+    ctx.fillStyle = '#ffb52e'; ctx.beginPath(); ctx.ellipse(-7, 21, 8, 4, 0, 0, Math.PI*2); ctx.ellipse(8, 21, 8, 4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(5, -7, 2, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, 420, 600);
+    ctx.fillStyle = '#8ed8f0'; ctx.fillRect(0, 0, 420, 468);
+    ctx.fillStyle = '#e8d89b'; ctx.fillRect(0, 468, 420, 132);
+    ctx.fillStyle = '#d0bd7e'; ctx.fillRect(0, 468, 420, 9);
+    for (const p of pipes) {
+      ctx.fillStyle = '#36a852';
+      ctx.fillRect(p.x, 0, 58, p.top);
+      ctx.fillRect(p.x, p.top + 145, 58, 468 - (p.top + 145));
+      ctx.fillStyle = '#238440';
+      ctx.fillRect(p.x - 4, p.top - 18, 66, 18);
+      ctx.fillRect(p.x - 4, p.top + 145, 66, 18);
+    }
+    drawPenguin();
+    ctx.fillStyle = '#172c3a'; ctx.textAlign = 'center';
+    ctx.font = 'bold 28px system-ui'; ctx.fillText(String(score), 210, 55);
+    ctx.font = 'bold 17px system-ui'; ctx.fillText('BEST: ' + best, 210, 82);
+    if (!running) {
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(35, 225, 350, 135);
+      ctx.fillStyle = 'white'; ctx.font = 'bold 27px system-ui';
+      ctx.fillText(gameOver ? 'Game over!' : 'Flappy Penguin', 210, 270);
+      ctx.font = '17px system-ui';
+      ctx.fillText(gameOver ? 'Tap or press SPACE to try again' : 'Tap or press SPACE to start', 210, 310);
+      ctx.fillText('Best score: ' + best, 210, 340);
+    }
+  }
+  function update() {
+    if (running) {
+      frame++;
+      penguin.vy += 0.34; penguin.y += penguin.vy;
+      if (autoPilot) {
+        const nextPipe = pipes.find(p => p.x + 58 > penguin.x - 5);
+        if (nextPipe) {
+          const targetY = nextPipe.top + 72;
+          if (penguin.y > targetY + 10 && penguin.vy > -1) penguin.vy = -6.5;
+          else if (penguin.y > targetY + 28 && penguin.vy > -3) penguin.vy = -6.5;
+        } else if (penguin.y > 260 && penguin.vy > 0) {
+          penguin.vy = -6.5;
+        }
+      }
+      if (frame % 78 === 1) pipes.push({ x: 430, top: 65 + Math.random()*245, passed: false });
+      for (const p of pipes) {
+        p.x -= 5.2;
+        if (!p.passed && p.x + 58 < penguin.x) { p.passed = true; score += 100; saveBest(); }
+        if (penguin.x + 12 > p.x && penguin.x - 12 < p.x + 58 &&
+            (penguin.y - 15 < p.top || penguin.y + 15 > p.top + 145)) endGame();
+      }
+      pipes = pipes.filter(p => p.x > -70);
+      if (penguin.y + 20 > 468 || penguin.y - 20 < 0) endGame();
+    }
+    draw();
+    requestAnimationFrame(update);
+  }
+  canvas.addEventListener('pointerdown', flap);
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); flap(); }
+    if (e.key.toLowerCase() === 'r') reset();
+  });
+  document.getElementById('autoPilot').addEventListener('click', () => {
+    autoPilot = !autoPilot;
+    const button = document.getElementById('autoPilot');
+    button.textContent = 'Autopilot: ' + (autoPilot ? 'ON' : 'OFF');
+    button.setAttribute('aria-pressed', String(autoPilot));
+    if (autoPilot && !running) { running = true; gameOver = false; }
+    if (autoPilot && penguin) penguin.vy = -6.5;
+  });
+  document.getElementById('resetBest').addEventListener('click', () => {
+    best = 0;
+    try { localStorage.removeItem(bestKey); } catch (e) {}
+    draw();
+  });
+  reset(); running = false; update();
+})();
+</script>
+</body>
+</html>
